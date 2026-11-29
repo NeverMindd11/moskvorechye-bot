@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from datetime import datetime
 
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
-CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
+CHAT_IDS = os.environ["TELEGRAM_CHAT_ID"].split(",")
 
 PROJECT_ID = 1874
 PARKING_TYPE = "5"
@@ -42,17 +42,17 @@ def get_parking_count():
 def send_message(text):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
 
-    data = urlencode({
-        "chat_id": CHAT_ID,
-        "text": text
-    }).encode("utf-8")
+    for chat_id in CHAT_IDS:
+        data = urlencode({
+            "chat_id": chat_id.strip(),
+            "text": text
+        }).encode("utf-8")
 
-    with urlopen(url, data=data, timeout=30) as response:
-        result = json.load(response)
+        with urlopen(url, data=data, timeout=30) as response:
+            result = json.load(response)
 
-    if not result.get("ok"):
-        raise RuntimeError("Telegram message failed")
-
+        if not result.get("ok"):
+            raise RuntimeError("Telegram message failed")
 
 def main():
     count = get_parking_count()
@@ -69,9 +69,9 @@ def main():
 
     if count > 0 and previous == 0:
         send_message(
-            "🚨 ПОЯВИЛИСЬ МАШИНО-МЕСТА!\n\n"
-            "ЖК «Москворечье» — ПИК\n"
-            f"Доступно мест: {count}\n\n"
+            "рџљЁ РџРћРЇР’РР›РРЎР¬ РњРђРЁРРќРћ-РњР•РЎРўРђ!\n\n"
+            "Р–Рљ В«РњРѕСЃРєРІРѕСЂРµС‡СЊРµВ» вЂ” РџРРљ\n"
+            f"Р”РѕСЃС‚СѓРїРЅРѕ РјРµСЃС‚: {count}\n\n"
             f"{PROJECT_URL}"
         )
         print("Notification sent")
