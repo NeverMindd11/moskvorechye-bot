@@ -1,0 +1,60 @@
+
+name: PIK Parking Monitor
+
+on:
+  schedule:
+    - cron: '3-59/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: parking-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check parking availability
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 bot.py
+
+      - name: Save monitoring state
+        id: state
+        run: |
+          today=$(date -u +%F)
+
+          if [ "$(cat last-check.txt 2>/dev/null)" != "$today" ]; then
+            echo "$today" > last-check.txt
+            echo "daily=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -f state.json
+          git add last-check.txt
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Update monitoring state"
+            git push origin main
+          fi
+
+      - name: Daily status notification
+        if: steps.state.outputs.daily == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 -c 'import bot, json; count = json.loads(bot.STATE_FILE.read_text())["count"]; bot.send_message(f"✅ Мониторинг работает.\nЖК Москворечье\nМашино-мест в каталоге: {count}")'
